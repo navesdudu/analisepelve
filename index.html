@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análise Biomecânica - Arremesso Vertical</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        
+        <!-- Cabeçalho -->
+        <header class="bg-blue-700 text-white p-6 text-center">
+            <h1 class="text-2xl font-bold tracking-tight"><i class="fa-solid fa-person-running mr-2"></i> Cinemática e Cinética de Arremesso (Upper Extremity)</h1>
+            <p class="text-blue-100 text-sm mt-2">Cálculo de Potência, Trabalho e Força Normalizada via Videogrametria Clínica.</p>
+        </header>
+
+        <!-- Navegação de Passos -->
+        <div class="flex border-b border-gray-200 text-sm md:text-base font-medium">
+            <button id="tab1-btn" class="flex-1 py-4 text-blue-600 border-b-2 border-blue-600 focus:outline-none">1. Importar Vídeo</button>
+            <button id="tab2-btn" class="flex-1 py-4 text-gray-500 hover:text-blue-600 focus:outline-none" disabled>2. Demarcação Temporal</button>
+            <button id="tab3-btn" class="flex-1 py-4 text-gray-500 hover:text-blue-600 focus:outline-none" disabled>3. Variáveis e Resultados</button>
+        </div>
+
+        <div class="p-6 md:p-8">
+            <!-- PASSO 1: UPLOAD -->
+            <div id="step1" class="tab-content active text-center">
+                <h2 class="text-xl font-semibold mb-4 text-slate-700">Importação da Captura de Vídeo</h2>
+                <p class="text-slate-500 mb-6 text-sm">Selecione uma gravação do gesto esportivo (ex: Seated Medicine Ball Throw vertical).</p>
+                
+                <div class="border-2 border-dashed border-blue-300 rounded-xl p-10 bg-blue-50 hover:bg-blue-100 transition duration-200 flex flex-col items-center justify-center cursor-pointer max-w-2xl mx-auto" onclick="document.getElementById('video-upload').click()">
+                    <i class="fa-solid fa-file-video text-4xl text-blue-500 mb-3"></i>
+                    <span class="text-blue-700 font-medium">Clique para selecionar o vídeo localmente</span>
+                    <span class="text-slate-400 text-xs mt-2">O processamento é feito 100% no seu navegador.</span>
+                    <input type="file" id="video-upload" accept="video/*" class="hidden">
+                </div>
+                
+                <div class="mt-8 max-w-sm mx-auto text-left bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+                    <label class="block text-sm font-medium text-slate-700 mb-1"><i class="fa-solid fa-stopwatch text-slate-400"></i> Frequência de Amostragem (Framerate)</label>
+                    <select id="fps-select" class="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50 text-sm">
+                        <option value="30">30 FPS (Padrão de Câmera Frontal)</option>
+                        <option value="60" selected>60 FPS (Padrão de Smartphones Modernos)</option>
+                        <option value="120">120 FPS (Câmera Lenta - Slow Mo)</option>
+                        <option value="240">240 FPS (Super Slow Mo)</option>
+                    </select>
+                    <p class="text-[11px] text-slate-500 mt-2 leading-tight">Define o Δt exato do avanço de quadros na etapa de videogrametria.</p>
+                </div>
+            </div>
+
+            <!-- PASSO 2: ANÁLISE DE VÍDEO -->
+            <div id="step2" class="tab-content">
+                <h2 class="text-xl font-semibold mb-4 text-slate-700">Videogrametria Analógica (Análise Frame a Frame)</h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Player de Vídeo -->
+                    <div class="lg:col-span-2 bg-black rounded-xl overflow-hidden flex flex-col shadow-inner">
+                        <video id="video-player" class="w-full h-auto max-h-[500px] object-contain" playsinline></video>
+                        
+                        <!-- Controles do Player -->
+                        <div class="bg-slate-800 p-3 flex flex-wrap items-center justify-between text-white gap-2 border-t border-slate-700">
+                            <button id="play-pause-btn" class="bg-blue-600 hover:bg-blue-500 px-5 py-2.5 rounded shadow transition">
+                                <i class="fa-solid fa-play"></i>
+                            </button>
+                            
+                            <div class="flex items-center gap-1">
+                                <button id="btn-prev-frame" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded text-xs transition" title="Voltar 1 frame">
+                                    <i class="fa-solid fa-backward-step"></i> -1 Frame
+                                </button>
+                                <button id="btn-next-frame" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded text-xs transition" title="Avançar 1 frame">
+                                    +1 Frame <i class="fa-solid fa-forward-step"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="text-sm font-mono bg-slate-900 px-3 py-1.5 rounded text-blue-300 border border-slate-700">
+                                <i class="fa-regular fa-clock mr-1 text-slate-400"></i><span id="current-time-display">0.000</span>s
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Controles de Marcação -->
+                    <div class="flex flex-col gap-3">
+                        <div class="bg-white border-l-4 border-purple-500 p-4 rounded-r-lg shadow-sm">
+                            <h3 class="font-semibold text-slate-800 text-sm flex justify-between items-center">
+                                <span><i class="fa-solid fa-play text-purple-500 mr-1"></i> 0. Início (t₀)</span>
+                                <span id="val-start" class="font-mono text-purple-600 font-bold bg-purple-50 px-2 py-0.5 rounded">-- s</span>
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-1 mb-2">Início da fase concêntrica.</p>
+                            <button id="mark-start-btn" class="w-full bg-purple-100 text-purple-700 hover:bg-purple-200 font-medium py-1.5 rounded transition text-xs">Marcar Frame</button>
+                        </div>
+
+                        <div class="bg-white border-l-4 border-blue-500 p-4 rounded-r-lg shadow-sm">
+                            <h3 class="font-semibold text-slate-800 text-sm flex justify-between items-center">
+                                <span><i class="fa-solid fa-hand-holding text-blue-500 mr-1"></i> 1. Liberação (t₁)</span>
+                                <span id="val-release" class="font-mono text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded">-- s</span>
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-1 mb-2">Perda de contato (Fim da propulsão).</p>
+                            <button id="mark-release-btn" class="w-full bg-blue-100 text-blue-700 hover:bg-blue-200 font-medium py-1.5 rounded transition text-xs">Marcar Frame</button>
+                        </div>
+
+                        <div class="bg-white border-l-4 border-green-500 p-4 rounded-r-lg shadow-sm">
+                            <h3 class="font-semibold text-slate-800 text-sm flex justify-between items-center">
+                                <span><i class="fa-solid fa-arrow-trend-up text-green-500 mr-1"></i> 2. Ápice (t₂)</span>
+                                <span id="val-apex" class="font-mono text-green-600 font-bold bg-green-50 px-2 py-0.5 rounded">-- s</span>
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-1 mb-2">Altura máxima (v = 0).</p>
+                            <button id="mark-apex-btn" class="w-full bg-green-100 text-green-700 hover:bg-green-200 font-medium py-1.5 rounded transition text-xs">Marcar Frame</button>
+                        </div>
+
+                        <div class="mt-auto pt-3 border-t border-slate-200 bg-slate-50 p-3 rounded-lg border">
+                            <div class="text-xs text-slate-700 mb-1 flex justify-between items-center">
+                                <span>Tempo Propulsão (Δt<sub>prop</sub>):</span> <span id="val-delta-prop" class="font-mono font-bold bg-white px-2 py-1 rounded shadow-sm">--</span>
+                            </div>
+                            <div class="text-xs text-slate-700 mb-3 flex justify-between items-center">
+                                <span>Tempo de Voo (Δt<sub>voo</sub>):</span> <span id="val-delta-voo" class="font-mono font-bold bg-white px-2 py-1 rounded shadow-sm">--</span>
+                            </div>
+                            <button id="goToStep3-btn" class="w-full bg-slate-300 text-slate-500 cursor-not-allowed font-semibold py-2.5 rounded-lg transition text-sm" disabled>
+                                Validar e Prosseguir
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASSO 3: PARÂMETROS E RESULTADOS -->
+            <div id="step3" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    
+                    <!-- Entrada de Dados (Massa Corporal e Implemento) -->
+                    <div class="lg:col-span-5 flex flex-col gap-4">
+                        <h2 class="text-xl font-semibold text-slate-800 border-b pb-2">Parâmetros Antropométricos</h2>
+                        
+                        <!-- Input Peso Corporal -->
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <label class="block text-sm font-semibold text-slate-700 mb-3"><i class="fa-solid fa-weight-scale text-slate-400 mr-1"></i> Massa Corporal do Paciente</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="body-mass" step="0.1" min="1" placeholder="Ex: 75.5" class="w-2/3 pl-3 pr-2 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition bg-slate-50">
+                                <select id="body-unit" class="w-1/3 border border-gray-300 rounded-lg bg-white px-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="kg" selected>kg</option>
+                                    <option value="lbs">lbs</option>
+                                </select>
+                            </div>
+                            <div class="mt-2 text-xs text-slate-500 font-medium h-4" id="body-conversion"></div>
+                        </div>
+
+                        <!-- Input Peso da Bola -->
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <label class="block text-sm font-semibold text-slate-700 mb-3"><i class="fa-solid fa-basketball text-orange-500 mr-1"></i> Massa do Implemento (Medicine Ball)</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="ball-mass" step="0.1" min="0.1" placeholder="Ex: 2.0" class="w-2/3 pl-3 pr-2 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition bg-slate-50">
+                                <select id="ball-unit" class="w-1/3 border border-gray-300 rounded-lg bg-white px-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="kg" selected>kg</option>
+                                    <option value="lbs">lbs</option>
+                                </select>
+                            </div>
+                            <div class="mt-2 text-xs text-slate-500 font-medium h-4" id="ball-conversion"></div>
+                        </div>
+
+                        <button id="calculate-btn" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg transition flex justify-center items-center gap-2 mt-2">
+                            <i class="fa-solid fa-microchip"></i> Processar Dados Cinéticos
+                        </button>
+                    </div>
+
+                    <!-- Resultados Biomecânicos -->
+                    <div class="lg:col-span-7">
+                        <h2 class="text-xl font-semibold text-slate-800 border-b pb-2 mb-4">Métricas Extraídas</h2>
+                        
+                        <div id="results-panel" class="opacity-40 pointer-events-none transition duration-500">
+                            
+                            <div class="grid grid-cols-2 gap-4 mb-4">
+                                <!-- Velocidade e Altura (Cinemática) -->
+                                <div class="bg-white border-l-4 border-slate-700 shadow-sm p-4 rounded-r-xl border border-slate-100">
+                                    <p class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1">Velocidade de Saída (v₀)</p>
+                                    <div class="flex items-baseline gap-1">
+                                        <span id="res-velocity" class="text-2xl font-black text-slate-800">0.00</span>
+                                        <span class="text-xs font-semibold text-slate-500">m/s</span>
+                                    </div>
+                                </div>
+
+                                <div class="bg-white border-l-4 border-slate-700 shadow-sm p-4 rounded-r-xl border border-slate-100">
+                                    <p class="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1">Deslocamento Vertical (Δh)</p>
+                                    <div class="flex items-baseline gap-1">
+                                        <span id="res-height" class="text-2xl font-black text-slate-800">0.00</span>
+                                        <span class="text-xs font-semibold text-slate-500">m</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <!-- Trabalho -->
+                                <div class="bg-blue-50 border border-blue-100 shadow-sm p-4 rounded-xl">
+                                    <div class="flex justify-between items-start">
+                                        <p class="text-[11px] text-blue-800 uppercase tracking-wider font-bold leading-tight">Trabalho<br>Mecânico</p>
+                                        <i class="fa-solid fa-bolt text-blue-300"></i>
+                                    </div>
+                                    <div class="mt-2 flex items-baseline gap-1">
+                                        <span id="res-work" class="text-2xl font-black text-blue-700">0.0</span>
+                                        <span class="text-xs font-bold text-blue-500">J</span>
+                                    </div>
+                                </div>
+
+                                <!-- Força Absoluta -->
+                                <div class="bg-purple-50 border border-purple-100 shadow-sm p-4 rounded-xl">
+                                    <div class="flex justify-between items-start">
+                                        <p class="text-[11px] text-purple-800 uppercase tracking-wider font-bold leading-tight">Força Média<br>Absoluta</p>
+                                        <i class="fa-solid fa-dumbbell text-purple-300"></i>
+                                    </div>
+                                    <div class="mt-2 flex items-baseline gap-1">
+                                        <span id="res-force-abs" class="text-2xl font-black text-purple-700">0.0</span>
+                                        <span class="text-xs font-bold text-purple-500">N</span>
+                                    </div>
+                                </div>
+
+                                <!-- Potência -->
+                                <div class="bg-red-50 border border-red-100 shadow-sm p-4 rounded-xl">
+                                    <div class="flex justify-between items-start">
+                                        <p class="text-[11px] text-red-800 uppercase tracking-wider font-bold leading-tight">Potência<br>Média</p>
+                                        <i class="fa-solid fa-fire text-red-300"></i>
+                                    </div>
+                                    <div class="mt-2 flex items-baseline gap-1">
+                                        <span id="res-power" class="text-2xl font-black text-red-700">0.0</span>
+                                        <span class="text-xs font-bold text-red-500">W</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Nova Seção: Força Normalizada -->
+                            <div class="mt-4 bg-emerald-50 border border-emerald-200 shadow-sm p-5 rounded-xl flex items-center justify-between">
+                                <div>
+                                    <p class="text-xs text-emerald-800 uppercase tracking-wider font-bold mb-1 flex items-center gap-2">
+                                        <i class="fa-solid fa-chart-line"></i> Força Normalizada
+                                    </p>
+                                    <p class="text-[11px] text-emerald-600">Porcentagem do Peso Corporal (%PC)</p>
+                                </div>
+                                <div class="text-right">
+                                    <div class="flex items-baseline gap-1 justify-end">
+                                        <span id="res-force-norm" class="text-3xl font-black text-emerald-700">0.0</span>
+                                        <span class="text-sm font-bold text-emerald-600">%PC</span>
+                                    </div>
+                                    <p class="text-[10px] text-emerald-500 mt-1" id="res-force-multi">Equivale a 0.00x BW</p>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        // Lógica de Conversão e UI de Inputs
+        const KG_TO_LBS = 2.20462;
+        
+        function updateConversions() {
+            // Conversão Paciente
+            const bodyMass = parseFloat(document.getElementById('body-mass').value);
+            const bodyUnit = document.getElementById('body-unit').value;
+            const bodyConvEl = document.getElementById('body-conversion');
+            
+            if(!isNaN(bodyMass) && bodyMass > 0) {
+                if(bodyUnit === 'kg') {
+                    bodyConvEl.textContent = `≅ ${(bodyMass * KG_TO_LBS).toFixed(2)} lbs`;
+                } else {
+                    bodyConvEl.textContent = `≅ ${(bodyMass / KG_TO_LBS).toFixed(2)} kg`;
+                }
+            } else { bodyConvEl.textContent = ''; }
+
+            // Conversão Implemento
+            const ballMass = parseFloat(document.getElementById('ball-mass').value);
+            const ballUnit = document.getElementById('ball-unit').value;
+            const ballConvEl = document.getElementById('ball-conversion');
+            
+            if(!isNaN(ballMass) && ballMass > 0) {
+                if(ballUnit === 'kg') {
+                    ballConvEl.textContent = `≅ ${(ballMass * KG_TO_LBS).toFixed(2)} lbs`;
+                } else {
+                    ballConvEl.textContent = `≅ ${(ballMass / KG_TO_LBS).toFixed(2)} kg`;
+                }
+            } else { ballConvEl.textContent = ''; }
+        }
+
+        // Listeners para conversão dinâmica
+        document.getElementById('body-mass').addEventListener('input', updateConversions);
+        document.getElementById('body-unit').addEventListener('change', updateConversions);
+        document.getElementById('ball-mass').addEventListener('input', updateConversions);
+        document.getElementById('ball-unit').addEventListener('change', updateConversions);
+
+        // Funções auxiliares para obter massa padronizada em KG para cálculos físicos
+        function getMassInKg(inputId, selectId) {
+            const val = parseFloat(document.getElementById(inputId).value);
+            const unit = document.getElementById(selectId).value;
+            if (isNaN(val) || val <= 0) return null;
+            return unit === 'lbs' ? val / KG_TO_LBS : val;
+        }
+
+        // --- SISTEMA CORE BIOMECÂNICA ---
+        let videoFile = null, timeStart = null, timeRelease = null, timeApex = null;
+        let timeDeltaPropulsion = null, timeDeltaFlight = null;
+        let fps = 60, frameStep = 1 / fps;
+        const GRAVITY = 9.81;
+
+        // Elementos DOM
+        const videoPlayer = document.getElementById('video-player');
+        const playPauseBtn = document.getElementById('play-pause-btn');
+        const btnGoToStep3 = document.getElementById('goToStep3-btn');
+        const resultsPanel = document.getElementById('results-panel');
+
+        // Setup FPS
+        document.getElementById('fps-select').addEventListener('change', (e) => {
+            fps = parseInt(e.target.value);
+            frameStep = 1 / fps;
+        });
+        document.getElementById('fps-select').dispatchEvent(new Event('change'));
+
+        // Navegação Abas
+        const tabs = [
+            { btn: document.getElementById('tab1-btn'), content: document.getElementById('step1') },
+            { btn: document.getElementById('tab2-btn'), content: document.getElementById('step2') },
+            { btn: document.getElementById('tab3-btn'), content: document.getElementById('step3') }
+        ];
+
+        function switchTab(idx) {
+            tabs.forEach((t, i) => {
+                t.content.classList.toggle('active', i === idx);
+                t.btn.className = i === idx 
+                    ? "flex-1 py-4 text-blue-600 border-b-2 border-blue-600 focus:outline-none"
+                    : "flex-1 py-4 text-gray-500 hover:text-blue-600 focus:outline-none";
+            });
+        }
+
+        tabs[0].btn.addEventListener('click', () => switchTab(0));
+        tabs[1].btn.addEventListener('click', () => { if(!tabs[1].btn.disabled) switchTab(1) });
+        tabs[2].btn.addEventListener('click', () => { if(!tabs[2].btn.disabled) switchTab(2) });
+
+        // Video Upload
+        document.getElementById('video-upload').addEventListener('change', function(e) {
+            if (e.target.files[0]) {
+                videoPlayer.src = URL.createObjectURL(e.target.files[0]);
+                videoPlayer.playbackRate = 0.5;
+                tabs[1].btn.disabled = false;
+                switchTab(1);
+            }
+        });
+
+        // Controles de Video
+        playPauseBtn.addEventListener('click', () => {
+            videoPlayer.paused ? videoPlayer.play() : videoPlayer.pause();
+            playPauseBtn.innerHTML = videoPlayer.paused ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
+        });
+
+        videoPlayer.addEventListener('timeupdate', () => {
+            document.getElementById('current-time-display').textContent = videoPlayer.currentTime.toFixed(3);
+        });
+
+        function seekVideo(offset) {
+            videoPlayer.pause();
+            playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+            videoPlayer.currentTime = Math.max(0, Math.min(videoPlayer.currentTime + offset, videoPlayer.duration));
+        }
+
+        document.getElementById('btn-prev-frame').addEventListener('click', () => seekVideo(-frameStep));
+        document.getElementById('btn-next-frame').addEventListener('click', () => seekVideo(frameStep));
+
+        // Lógica de Timestamps
+        function checkDeltas() {
+            let error = false;
+            
+            if (timeStart !== null && timeRelease !== null) {
+                timeDeltaPropulsion = timeRelease - timeStart;
+                const el = document.getElementById('val-delta-prop');
+                el.textContent = timeDeltaPropulsion > 0 ? timeDeltaPropulsion.toFixed(3) + " s" : "Erro";
+                el.className = timeDeltaPropulsion > 0 ? "font-mono font-bold bg-white px-2 py-1 rounded shadow-sm text-slate-800" : "font-mono font-bold bg-red-100 text-red-600 px-2 py-1 rounded shadow-sm";
+                if(timeDeltaPropulsion <= 0) error = true;
+            }
+
+            if (timeRelease !== null && timeApex !== null) {
+                timeDeltaFlight = timeApex - timeRelease;
+                const el = document.getElementById('val-delta-voo');
+                el.textContent = timeDeltaFlight > 0 ? timeDeltaFlight.toFixed(3) + " s" : "Erro";
+                el.className = timeDeltaFlight > 0 ? "font-mono font-bold bg-white px-2 py-1 rounded shadow-sm text-slate-800" : "font-mono font-bold bg-red-100 text-red-600 px-2 py-1 rounded shadow-sm";
+                if(timeDeltaFlight <= 0) error = true;
+            }
+
+            const canProceed = timeStart !== null && timeRelease !== null && timeApex !== null && !error;
+            btnGoToStep3.disabled = !canProceed;
+            tabs[2].btn.disabled = !canProceed;
+            
+            if(canProceed) {
+                btnGoToStep3.className = "w-full bg-blue-600 text-white hover:bg-blue-700 font-semibold py-2.5 rounded-lg transition shadow-md text-sm cursor-pointer";
+            } else {
+                btnGoToStep3.className = "w-full bg-slate-200 text-slate-400 cursor-not-allowed font-semibold py-2.5 rounded-lg transition text-sm";
+            }
+        }
+
+        document.getElementById('mark-start-btn').addEventListener('click', () => { timeStart = videoPlayer.currentTime; document.getElementById('val-start').textContent = timeStart.toFixed(3) + 's'; checkDeltas(); });
+        document.getElementById('mark-release-btn').addEventListener('click', () => { timeRelease = videoPlayer.currentTime; document.getElementById('val-release').textContent = timeRelease.toFixed(3) + 's'; checkDeltas(); });
+        document.getElementById('mark-apex-btn').addEventListener('click', () => { timeApex = videoPlayer.currentTime; document.getElementById('val-apex').textContent = timeApex.toFixed(3) + 's'; checkDeltas(); });
+        btnGoToStep3.addEventListener('click', () => switchTab(2));
+
+        // CÁLCULOS CLÍNICOS E FÍSICOS
+        document.getElementById('calculate-btn').addEventListener('click', () => {
+            const bodyMassKg = getMassInKg('body-mass', 'body-unit');
+            const ballMassKg = getMassInKg('ball-mass', 'ball-unit');
+
+            if (!bodyMassKg) return alert("Insira uma massa corporal válida.");
+            if (!ballMassKg) return alert("Insira a massa do implemento.");
+            if (!timeDeltaFlight || !timeDeltaPropulsion || timeDeltaFlight <= 0 || timeDeltaPropulsion <= 0) return alert("Problema nos timestamps. Revise o Passo 2.");
+
+            // 1. Cinemática
+            const v0 = GRAVITY * timeDeltaFlight; // m/s
+            const height = Math.pow(v0, 2) / (2 * GRAVITY); // metros
+            
+            // 2. Cinética do Implemento
+            const kineticEnergy = 0.5 * ballMassKg * Math.pow(v0, 2); // Joules (Trabalho)
+            const avgAcceleration = v0 / timeDeltaPropulsion; // m/s²
+            const absoluteForce = ballMassKg * (avgAcceleration + GRAVITY); // Newtons (Força Média Resultante)
+            const avgPower = kineticEnergy / timeDeltaPropulsion; // Watts
+            
+            // 3. Normalização de Força pelo Peso Corporal
+            // O Peso Corporal é a Força da Gravidade sobre a massa do indivíduo (N = kg * 9.81)
+            const bodyWeightNewtons = bodyMassKg * GRAVITY;
+            const normalizedForceBW = absoluteForce / bodyWeightNewtons; // Em Múltiplos do Peso Corporal (BW - Body Weight)
+            const normalizedForcePercent = normalizedForceBW * 100; // Em %PC
+
+            // Preenchimento de UI
+            document.getElementById('res-velocity').textContent = v0.toFixed(2);
+            document.getElementById('res-height').textContent = height.toFixed(2);
+            document.getElementById('res-work').textContent = kineticEnergy.toFixed(1);
+            document.getElementById('res-force-abs').textContent = absoluteForce.toFixed(1);
+            document.getElementById('res-power').textContent = avgPower.toFixed(1);
+            
+            document.getElementById('res-force-norm').textContent = normalizedForcePercent.toFixed(1);
+            document.getElementById('res-force-multi').textContent = `Equivale a ${normalizedForceBW.toFixed(2)}x BW (Body Weight)`;
+
+            resultsPanel.classList.remove('opacity-40', 'pointer-events-none');
+        });
+
+        // Atalhos Teclado
+        window.addEventListener('keydown', (e) => {
+            if (tabs[1].content.classList.contains('active') && e.target.tagName !== 'INPUT') {
+                if (e.key === 'ArrowRight') seekVideo(frameStep);
+                else if (e.key === 'ArrowLeft') seekVideo(-frameStep);
+                else if (e.key === ' ') { e.preventDefault(); playPauseBtn.click(); }
+            }
+        });
+    </script>
+</body>
+</html>
